@@ -1,4 +1,4 @@
-"""合同签订领域服务：合同生效后自动生成还款计划。"""
+"""合同签订领域服务：合同生效后自动生成还款计划；更正编号走迁移安全的改名。"""
 from __future__ import annotations
 
 from typing import Any
@@ -16,10 +16,28 @@ class ContractService(BaseModuleService):
     ACTION_RULES = {"审核合同": "已生效", "退回修正": "草稿", "标记结清": "已结清"}
     NEGATIVE_ACTIONS = []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
-        result = super().run_action(entry_id, action)
+    def update_entry(
+        self, entry_id: int, values: dict[str, Any]
+    ) -> tuple[dict[str, Any] | None, str]:
+        # 合同编号不能走普通字段更新：必须登记历史别名并重跑迁移，
+        # 才能保证旧编号仍可回查、已入账收款不被改写。
+        new_number = str(values.get("合同编号") or "").strip()
+        if new_number:
+            from app.migration import rename_contract
+
+            return rename_contract(_store(), entry_id, new_number)
+        return super().update_entry(entry_id, values)
+
+    def run_action(self, entry_id: int, action: str, values: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, str]:
+        result = super().run_action(entry_id, action, values)
         entry, msg = result
         if entry is not None and action == "审核合同":
             from app.services.data_flow import run_flow_for_action
             run_flow_for_action(self.MODULE, entry_id, entry.get("status", ""))
         return result
+
+
+def _store():
+    import app.store as _sm
+
+    return _sm.store

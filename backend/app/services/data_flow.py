@@ -166,6 +166,7 @@ def flow_04_contract_to_repayment(contract_id: int) -> list[dict[str, Any]]:
     contract = _get_store().find("contract", contract_id)
     if contract is None:
         return []
+    contract_number = str(contract.get("合同编号") or "")
     loan_amount_raw = contract.get("借款金额", 0)
     try:
         loan_amount = float(loan_amount_raw)
@@ -182,7 +183,12 @@ def flow_04_contract_to_repayment(contract_id: int) -> list[dict[str, Any]]:
             "status": "草稿",
             "pending": True,
             "abnormal": False,
+            # 自动生成的期次沿用合同#编号，迁移会把它归一成合同身份。
             "关联合同": f"合同#{contract_id}",
+            "合同ID": contract_id,
+            "合同编号": contract_number,
+            "标准关联": f"合同#{contract_id}",
+            "归属状态": "已核实",
             "应还日期": due.isoformat(),
             "应还金额": monthly,
             "实还日期": "—",
@@ -211,7 +217,8 @@ def flow_05_repayment_to_collection(repayment_id: int) -> dict[str, Any] | None:
     repayment = _get_store().find("repayment", repayment_id)
     if repayment is None:
         return None
-    linked_contract = repayment.get("关联合同", "")
+    # 催收单沿用迁移后的合同身份，避免把“合同#编号 / 合同编号 / 未知文本”再带进下游。
+    linked_contract = repayment.get("标准关联") or repayment.get("关联合同", "")
     overdue_amount = repayment.get("应还金额", 0)
     overdue_days = repayment.get("逾期天数", "0")
     rows = _get_store().rows("collection")
@@ -294,13 +301,18 @@ def flow_07_default_to_blacklist_credit_freeze(repayment_id: int) -> dict[str, A
     if repayment is None:
         return None
     # 尝试从关联合同中解析客户信息
-    linked_contract = repayment.get("关联合同", "")
+    linked_contract = repayment.get("标准关联") or repayment.get("关联合同", "")
     applicant_name = f"违约客户-还款#{repayment_id}"
     applicant_idno = f"DEFAULT-{repayment_id:04d}"
-    # 查找关联的申请和客户信息
+    # 查找关联的申请和客户信息：优先用迁移出的合同ID，其次按合同编号精确匹配。
+    contract_id = repayment.get("合同ID")
     contract_rows = _get_store().rows("contract")
     for c in contract_rows:
-        if linked_contract in c.get("合同编号", ""):
+        matched = (
+            (contract_id is not None and int(c.get("id", 0)) == int(contract_id))
+            or (contract_id is None and linked_contract and linked_contract in str(c.get("合同编号", "")))
+        )
+        if matched:
             linked_app = c.get("关联申请", "")
             app_rows = _get_store().rows("application")
             for a in app_rows:

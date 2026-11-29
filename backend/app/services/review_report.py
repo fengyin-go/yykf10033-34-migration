@@ -16,8 +16,10 @@ class ReviewReportService(BaseModuleService):
     ACTION_RULES = {"审核检查": "已审核", "下发整改": "待审核", "确认整改": "已整改"}
     NEGATIVE_ACTIONS = []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
-        result = super().run_action(entry_id, action)
+    def run_action(
+        self, entry_id: int, action: str, values: dict[str, Any] | None = None
+    ) -> tuple[dict[str, Any] | None, str]:
+        result = super().run_action(entry_id, action, values)
         entry, msg = result
         if entry is not None and action == "审核检查":
             from app.services.data_flow import run_flow_for_action

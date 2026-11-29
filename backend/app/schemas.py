@@ -29,3 +29,11 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    values: dict[str, Any] = Field(default_factory=dict)
+
+
+class NumberPayload(BaseModel):
+    """合同编号更正：只改编号，不改已入账收款。"""
+
+    合同编号: str
+    remark: str | None = None

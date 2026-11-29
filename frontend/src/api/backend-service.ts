@@ -29,10 +29,40 @@ export async function runAction(
   key: string,
   id: number,
   action: string,
+  values: Record<string, string> = {},
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, values }),
+  })
+  return await response.json()
+}
+
+export type ContractDetail = import('@/data/types').ContractDetail
+
+export async function loadContractDetail(contractId: number): Promise<ContractDetail> {
+  const response = await request(`/api/contract/${contractId}/detail`)
+  if (!response.ok) throw new Error('合同详情读取失败')
+  return await response.json()
+}
+
+export async function renameContract(
+  contractId: number,
+  number: string,
+): Promise<ActionResult> {
+  const response = await request(`/api/contract/${contractId}/rename`, {
+    method: 'POST',
+    body: JSON.stringify({ 合同编号: number }),
+  })
+  return await response.json()
+}
+
+export async function verifyContractReceipt(
+  contractId: number,
+  receiptId: number,
+): Promise<ActionResult> {
+  const response = await request(`/api/contract/${contractId}/receipts/${receiptId}/verify`, {
+    method: 'POST',
   })
   return await response.json()
 }

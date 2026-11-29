@@ -16,8 +16,10 @@ class ApprovalService(BaseModuleService):
     ACTION_RULES = {"审批通过": "已通过", "审批拒绝": "已拒绝", "退回补充": "审批中"}
     NEGATIVE_ACTIONS = []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
-        result = super().run_action(entry_id, action)
+    def run_action(
+        self, entry_id: int, action: str, values: dict[str, Any] | None = None
+    ) -> tuple[dict[str, Any] | None, str]:
+        result = super().run_action(entry_id, action, values)
         entry, msg = result
         if entry is not None and action == "审批通过":
             from app.services.data_flow import run_flow_for_action

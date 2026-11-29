@@ -64,7 +64,21 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def update_entry(
+        self, entry_id: int, values: dict[str, Any]
+    ) -> tuple[dict[str, Any] | None, str]:
+        """按字段更新；默认只接受本模块列表字段，避免写入非法列。"""
+        entry = _store().find(self.MODULE, entry_id)
+        if entry is None:
+            return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
+        for field, value in values.items():
+            if field in self.LIST_FIELDS:
+                entry[field] = value
+        return entry, f"{self.ENTITY}已更新"
+
+    def run_action(
+        self, entry_id: int, action: str, values: dict[str, Any] | None = None
+    ) -> tuple[dict[str, Any] | None, str]:
         entry = _store().find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
@@ -75,6 +89,17 @@ class BaseModuleService:
         entry["pending"] = target != self.STATUS_ORDER[-1]
         entry["abnormal"] = action in self.NEGATIVE_ACTIONS
         return entry, f"{self.ENTITY}已{action}"
+
+    def run_action_with_status(
+        self, entry_id: int, action: str, values: dict[str, Any] | None = None
+    ) -> tuple[bool, dict[str, Any] | None, str]:
+        """带成功标记的动作入口。
+
+        默认以“是否找到记录”判定成功；需要区分“动作被受理但未入账”的服务
+        （如还款核实失败但要把待核原因回写待办）可覆盖此方法。
+        """
+        entry, message = self.run_action(entry_id, action, values)
+        return entry is not None, entry, message
 
     def domain_snapshot(self) -> dict[str, Any]:
         """返回本模块的状态统计与业务对象，供其他模块读取。"""

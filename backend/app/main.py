@@ -9,10 +9,15 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
+from app.migration import run_migration
 from app.routers import ROUTERS
 from app.store import store
 
 app = FastAPI(title="信贷审批协作台", version="1.0.0")
+
+# 启动时先跑一遍合同身份迁移：把旧的“合同#编号 / 合同编号 / 未知文本”引用
+# 归一成合同身份和收据台账，让旧清单在任何只读请求前就有一致结果。
+run_migration(store)
 
 app.add_middleware(
     CORSMiddleware,
